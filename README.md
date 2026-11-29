@@ -22,7 +22,7 @@ The script requires `lynx`. It extracts timed movie listings in schedule order, 
 
 ## MeTV Saturday Three Stooges
 
-Use `lynx` and Bash to generate a Letterboxd import CSV from the 6:00pm Three Stooges shorts in MeTV's Saturday schedule:
+Use `lynx` and Bash to generate a Letterboxd import CSV from the Three Stooges shorts in MeTV's Saturday schedule:
 
 ```sh
 bash metv_saturday_stooges.sh
@@ -50,6 +50,13 @@ bash metv_saturday_stooges.sh --snapshot 20261101125525 2026-11-14
 Both archive modes default to `outputs/metv_saturday_stooges_YYYY-MM-DD.csv`. Append an output path to either command to override it.
 
 The script requires `lynx`. It writes each short's title and Three Stooges review URL in the `Title,Review` columns and does not include episode descriptions.
+
+The downloaded Lynx text dump is removed after a successful run. If fetching or parsing fails, the script keeps the dump and prints its path; inspect it with `cat /path/from/the/error`. To keep the dump after a successful run for debugging, add `--keep-temp` before the date or archive option:
+
+```sh
+bash metv_saturday_stooges.sh --keep-temp --archive-url \
+  'https://web.archive.org/web/20261101125525/https://www.metv.com/schedule/2026-11-14'
+```
 
 ## MeTV Saturday Morning Cartoons
 
