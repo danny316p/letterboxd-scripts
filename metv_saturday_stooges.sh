@@ -3,9 +3,9 @@ set -euo pipefail
 
 usage() {
     echo "Usage:" >&2
-    echo "  $0 [YYYY-MM-DD [OUTPUT.csv]]" >&2
-    echo "  $0 --archive-url WAYBACK_URL [OUTPUT.csv]" >&2
-    echo "  $0 --snapshot YYYYMMDDhhmmss YYYY-MM-DD [OUTPUT.csv]" >&2
+    echo "  $0 [--keep-temp] [YYYY-MM-DD [OUTPUT.csv]]" >&2
+    echo "  $0 [--keep-temp] --archive-url WAYBACK_URL [OUTPUT.csv]" >&2
+    echo "  $0 [--keep-temp] --snapshot YYYYMMDDhhmmss YYYY-MM-DD [OUTPUT.csv]" >&2
 }
 
 validate_schedule_date() {
@@ -20,6 +20,12 @@ validate_schedule_date() {
         exit 2
     fi
 }
+
+KEEP_TEMP=false
+if [[ "${1:-}" == "--keep-temp" ]]; then
+    KEEP_TEMP=true
+    shift
+fi
 
 OUTPUT_PATH=""
 case "${1:-}" in
@@ -72,7 +78,19 @@ esac
 
 OUT="${OUTPUT_PATH:-outputs/metv_saturday_stooges_${SCHEDULE_DATE}.csv}"
 TMP_FILE=$(mktemp)
-trap 'rm -f "$TMP_FILE"' EXIT
+
+cleanup() {
+    local exit_status=$?
+    if [[ ! -f "$TMP_FILE" ]]; then
+        return
+    fi
+    if (( exit_status != 0 )) || [[ "$KEEP_TEMP" == true ]]; then
+        echo "Schedule dump retained at: $TMP_FILE" >&2
+    else
+        rm -f "$TMP_FILE"
+    fi
+}
+trap cleanup EXIT
 
 if ! lynx -dump -width=1000 "$URL" > "$TMP_FILE"; then
     echo "Failed to fetch MeTV schedule: $URL" >&2
@@ -80,25 +98,22 @@ if ! lynx -dump -width=1000 "$URL" > "$TMP_FILE"; then
 fi
 
 EPISODE_TITLES=$(awk '
-    /^[[:space:]]*[0-9][0-9]?:[0-9][0-9](am|pm)[[:space:]]*$/ {
-        target_time = ($0 ~ /^[[:space:]]*6:00pm[[:space:]]*$/)
-        waiting_for_titles = 0
-        next
-    }
-    target_time && /^[[:space:]]*\[[0-9]+\]The Three Stooges[[:space:]]*$/ {
+    /^[[:space:]]*(\[[0-9]+\][[:space:]]*)?The Three Stooges[[:space:]]*$/ {
         waiting_for_titles = 1
         next
     }
     waiting_for_titles {
         sub(/^[[:space:]]+/, "")
         sub(/[[:space:]]+$/, "")
-        print
-        exit
+        if ($0 != "") {
+            print
+            exit
+        }
     }
 ' "$TMP_FILE")
 
 if [[ -z "$EPISODE_TITLES" ]]; then
-    echo "No 6:00pm Three Stooges listing found for $SCHEDULE_DATE." >&2
+    echo "No Three Stooges listing found for $SCHEDULE_DATE." >&2
     exit 1
 fi
 
@@ -138,7 +153,7 @@ BEGIN {
 }
 END {
     if (written == 0) {
-        print "No short titles found in the 6:00pm Three Stooges listing." > "/dev/stderr"
+        print "No short titles found in the Three Stooges listing." > "/dev/stderr"
         exit 1
     }
 }' > "$OUT"
